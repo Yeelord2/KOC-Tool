@@ -1,0 +1,293 @@
+{
+  "SLPM_651.76": {
+    "archive": "KOC1WRES.BIN",
+    "archive_count": 13449,
+    "format": "koc1",
+    "executable": "SLPM_651.76",
+    "sha256": "01cf72e009044f7636a88730924d9d415990d089684d93efbc9581bedaefbf34",
+    "source_table": "0x269d38",
+    "selector_function": "0x117ab8",
+    "relocation_function": "0x117460",
+    "groups": [
+      {
+        "name": "Upper Body",
+        "selector": 1,
+        "base": 5063,
+        "stride": 4,
+        "count": 143,
+        "slots": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "name": "Crotch/Upper Legs",
+        "selector": 2,
+        "base": 5987,
+        "stride": 3,
+        "count": 216,
+        "slots": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "name": "Boots",
+        "selector": 3,
+        "base": 6929,
+        "stride": 3,
+        "count": 79,
+        "slots": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "name": "Lower Legs/Knee Pads",
+        "selector": 4,
+        "base": 6635,
+        "stride": 2,
+        "count": 147,
+        "slots": [
+          10,
+          11
+        ]
+      },
+      {
+        "name": "Elbow Pads",
+        "selector": 6,
+        "base": 5635,
+        "stride": 2,
+        "count": 37,
+        "slots": [
+          12,
+          13
+        ]
+      },
+      {
+        "name": "Wrist Bands/Gloves",
+        "selector": 8,
+        "base": 5709,
+        "stride": 2,
+        "count": 139,
+        "slots": [
+          14,
+          15
+        ]
+      },
+      {
+        "name": "Costume",
+        "selector": 11,
+        "base": 13081,
+        "stride": 6,
+        "count": 57,
+        "slots": [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ]
+      }
+    ]
+  },
+  "SLPM_652.06": {
+    "archive": "KOC2WRES.BIN",
+    "archive_count": 16518,
+    "format": "koc1",
+    "executable": "SLPM_652.06",
+    "sha256": "a0e38b1ff04bff75de49516223bef0068f7da98ae26978a252f976fe2083eba9",
+    "source_table": "0x27d6d8",
+    "selector_function": "0x118050",
+    "relocation_function": "0x1179f8",
+    "groups": [
+      {
+        "name": "Upper Body",
+        "selector": 1,
+        "base": 7026,
+        "stride": 4,
+        "count": 190,
+        "slots": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "name": "Crotch/Upper Legs",
+        "selector": 2,
+        "base": 8166,
+        "stride": 3,
+        "count": 288,
+        "slots": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "name": "Boots",
+        "selector": 3,
+        "base": 9396,
+        "stride": 3,
+        "count": 95,
+        "slots": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "name": "Lower Legs/Knee Pads",
+        "selector": 4,
+        "base": 9030,
+        "stride": 2,
+        "count": 183,
+        "slots": [
+          10,
+          11
+        ]
+      },
+      {
+        "name": "Elbow Pads",
+        "selector": 6,
+        "base": 7786,
+        "stride": 2,
+        "count": 42,
+        "slots": [
+          12,
+          13
+        ]
+      },
+      {
+        "name": "Wrist Bands/Gloves",
+        "selector": 8,
+        "base": 7870,
+        "stride": 2,
+        "count": 148,
+        "slots": [
+          14,
+          15
+        ]
+      },
+      {
+        "name": "Costume",
+        "selector": 11,
+        "base": 15986,
+        "stride": 6,
+        "count": 83,
+        "slots": [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ]
+      }
+    ]
+  },
+  "SLPM_656.02": {
+    "archive": "KC2FIRE.001",
+    "archive_count": 16017,
+    "format": "koc2",
+    "executable": "SLPM_656.02",
+    "sha256": "824ef43ea1083527d681e861aef341048e8380a19dd02e7917b9c1a648ab34fe",
+    "source_table": "0x32fc08",
+    "selector_function": "0x107ea8",
+    "relocation_function": "0x108420",
+    "groups": [
+      {
+        "name": "Upper Body",
+        "selector": 2,
+        "base": 9855,
+        "stride": 4,
+        "count": 235,
+        "slots": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "name": "Crotch/Upper Legs",
+        "selector": 3,
+        "base": 11301,
+        "stride": 3,
+        "count": 397,
+        "slots": [
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "name": "Boots",
+        "selector": 4,
+        "base": 13008,
+        "stride": 3,
+        "count": 135,
+        "slots": [
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "name": "Lower Legs/Knee Pads",
+        "selector": 5,
+        "base": 12492,
+        "stride": 2,
+        "count": 258,
+        "slots": [
+          10,
+          11
+        ]
+      },
+      {
+        "name": "Elbow Pads",
+        "selector": 7,
+        "base": 10795,
+        "stride": 2,
+        "count": 52,
+        "slots": [
+          12,
+          13
+        ]
+      },
+      {
+        "name": "Wrist Bands/Gloves",
+        "selector": 9,
+        "base": 10899,
+        "stride": 2,
+        "count": 201,
+        "slots": [
+          14,
+          15
+        ]
+      },
+      {
+        "name": "Costume",
+        "selector": 11,
+        "base": 13413,
+        "stride": 6,
+        "count": 101,
+        "slots": [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ]
+      }
+    ]
+  }
+}

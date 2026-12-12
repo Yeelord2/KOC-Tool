@@ -1,0 +1,4 @@
+File ID=File Type;Comments;Table 1 Length;Table 2 Length
+1=.bin;KENNY OMEGA;;
+1110=.mdl;Head - Kendo Kashin;;
+1269=.mdl;Giant Baba;;

@@ -1,0 +1,2 @@
+File ID=File Type;Comments;Table 1 Length;Table 2 Length
+1610=.bin;NJPW RING;;

@@ -1,0 +1,47 @@
+# Python and local tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+*.obj
+*.exp
+*.lib
+*.pdb
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.lnk
+
+# Local settings, saved mappings and reports
+*.ini
+*.log
+.env
+.env.*
+KOCTool.koc1*-corrections*.json
+/pancrase_checks/
+*.bak
+*.tmp
+
+# User projects, exports and game data
+*.kocproj*
+*.assets/
+*.kocmoves
+*.iso
+*.chd
+*.img
+*.bin
+*.afs
+*.adx
+*.ps2
+*.p2s
+*.sav
+*.zip
+*.7z
+*.rar
