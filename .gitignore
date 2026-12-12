@@ -33,6 +33,7 @@ KOCTool.koc1*-corrections*.json
 *.kocproj*
 *.assets/
 *.kocmoves
+*.kocedit
 *.iso
 *.chd
 *.img

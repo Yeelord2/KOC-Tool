@@ -1,4 +1,4 @@
-# King of Colosseum Tool (v3)
+# King of Colosseum Tool (v5)
 
 A modding tool for the PlayStation 2 *King of Colosseum* games:
 
@@ -10,7 +10,7 @@ A modding tool for the PlayStation 2 *King of Colosseum* games:
 
 ## Getting started on Windows
 
-1. Select **Code → Download ZIP** on GitHub and extract the entire folder to a writable location.
+1. Download **KOC-Tool-v5.zip** from [Releases](https://github.com/Yeelord2/KOC-Tool/releases/tag/v5) and extract the entire folder to a writable location.
 2. Run **First Time Setup.cmd** and select **python.exe** from a 64-bit Python 3.12 installation. The setup window links to Python.org if you need it.
 3. Once the tool opens, choose your own supported disc image under **Settings → Default Discs**. Game discs and personal mod projects are separate from this download.
 4. For future launches, use **Start KOC Tool.cmd**.
@@ -55,6 +55,21 @@ merge their changes with whatever other pages applied in the meantime.
 | Settings | Dark/light theme, default discs |
 
 The source disc is never modified: builds always go to a separate output ISO.
+
+## Sharing wrestlers
+
+Open **Wrestlers** and choose a wrestler. Select **More → Export wrestler** to save a
+`.kocedit` file with all attires, profile data, appearance, skills, parameters, moves,
+signature and finisher tags, COM logic and referenced parts and sounds.
+
+Use **More → Import wrestler** in another project for the same game edition. Choose
+a new roster entry and promotion, or replace a selected wrestler. Replacing preserves
+the destination slot, promotion, order, availability and extra attire slots. Save the
+project to keep your import. Use **KOC Porter** for transfers between editions.
+
+Matching parts and recordings are reused across attires even if the slots have
+different names or numbers. Select **Only use existing parts and sounds** to cancel
+the whole import if it would need any new asset slots.
 
 ## Projects
 

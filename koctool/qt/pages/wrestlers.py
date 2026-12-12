@@ -133,6 +133,13 @@ class WrestlersPage(EditorPage):
         index = self.toolbar.indexOf(self.revert_button)
         self.toolbar.insertWidget(index, self.import_moveset_button)
         self.toolbar.insertWidget(index + 1, self.export_moveset_button)
+        from koctool.qt.pages.wrestler_file_dialog import import_edit, export_edit
+        self.import_edit_button = button('Import wrestler…', clicked=lambda: import_edit(self),
+                                         tooltip='Import a complete .kocedit file into a new or existing roster slot')
+        self.export_edit_button = button('Export wrestler…', clicked=lambda: export_edit(self),
+                                         tooltip='Export this wrestler with all attires to a .kocedit file')
+        self.toolbar.insertWidget(index + 2, self.import_edit_button)
+        self.toolbar.insertWidget(index + 3, self.export_edit_button)
         self.stack.currentChanged.connect(self._update_moveset_buttons)
         self._update_moveset_buttons()
 
@@ -183,6 +190,11 @@ class WrestlersPage(EditorPage):
         self.action_soundcheck = self.more_menu.addAction('Entrance soundcheck…', lambda: open_soundcheck(self))
         from koctool.qt.pages.wrestler_swap_dialog import open_swap
         self.action_swap_attires = self.more_menu.addAction('Swap attires…', lambda: open_swap(self))
+        self.more_menu.addSeparator()
+        from koctool.qt.pages.wrestler_file_dialog import import_edit, export_edit
+        self.action_import_edit = self.more_menu.addAction('Import wrestler…', lambda: import_edit(self))
+        self.action_export_edit = self.more_menu.addAction('Export wrestler…', lambda: export_edit(self))
+        self.more_menu.addSeparator()
         from koctool.qt.pages.moveset_import_dialog import open_import
         self.action_import_moveset = self.more_menu.addAction('Import KOC1 moveset…', lambda: open_import(self))
         from koctool.qt.pages.wrestler_data_import_dialog import open_import as import_full_data
@@ -700,6 +712,13 @@ class WrestlersPage(EditorPage):
             action.setVisible(visible)
             action.setEnabled(visible and not self.busy)
 
+        # Reuse the same toolbar space as the two moveset-only actions.
+        show_edit = (self.model is not None and self.stack.currentWidget() is self.body and not visible)
+        for action in (self.import_edit_button, self.export_edit_button):
+            action.setVisible(show_edit)
+            action.setEnabled(show_edit and not self.busy and
+                              (action is self.import_edit_button or self.current is not None))
+
     def _tab_changed(self, index):
         self._load_tab(index)
         self._update_moveset_buttons()
@@ -931,6 +950,8 @@ class WrestlersPage(EditorPage):
         ready = model is not None and row is not None and not self.busy
         self.action_soundcheck.setVisible(bool(model and model.modern))
         self.action_soundcheck.setEnabled(bool(ready and self.work is not None))
+        self.action_import_edit.setEnabled(bool(model and not self.busy))
+        self.action_export_edit.setEnabled(ready)
         self.action_copy_names.setEnabled(ready)
         self.action_paste_names.setEnabled(ready and self._name_clipboard is not None)
         self.action_paste_attires.setEnabled(ready and self._name_clipboard is not None)
@@ -1076,7 +1097,7 @@ class WrestlersPage(EditorPage):
             confirm_delete(self)
         self.ensure_clean(go, 'deleting a wrestler')
 
-    def run_structural(self, title, operation, message, *, failed=None):
+    def run_structural(self, title, operation, message, *, failed=None, progress=None):
         """Run ``operation(model, context) -> (edits, files, target)`` on a clean copy and commit it."""
         if self.busy:
             self.toast('Wait for the current operation to finish.', 'warning')
@@ -1111,7 +1132,7 @@ class WrestlersPage(EditorPage):
             if self._task is None or self._task.finished:
                 self.busy = False
             self.refresh_buttons()
-        run_task(work, done=done, failed=on_failed, finished=finished)
+        run_task(work, done=done, failed=on_failed, finished=finished, progress=progress)
 
     def reset_all(self):
         """Reset the current attire's profile, details and appearance to the game defaults."""
