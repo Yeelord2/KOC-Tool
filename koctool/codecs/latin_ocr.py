@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from koctool.codecs.label_ocr import RENDER, _tight
+from koctool.codecs.label_ocr import RENDER, _normalise, _resampler, _tight as _square_glyph
 
-VERSION = 1                     # of the cached generic templates
+VERSION = 2                     # of the cached generic templates
 THRESHOLD = 0.45                # glyph ink (label_ocr.ink) above this is a glyph's fill
 PUNCTUATION = "/()-.,&'!?:+%=#<>→"
 CHARS = [chr(c) for c in range(0x30, 0x3A)] + [chr(c) for c in range(0x41, 0x5B)] + \
@@ -38,6 +38,26 @@ HARVEST = 0.70                  # a word's glyphs become templates when it reads
 POSITION, WIDTH = 0.6, 0.3      # weights of the height / position and width differences
 STACK = 0.2                     # ... and of a different number of stacked shapes (i, j, : have two; l, I one)
 _GENERIC = None
+
+
+def _tight(gray):
+    """Compare letter shapes independently of the horizontal fit of a caption.
+
+    Width and height are already scored separately in _similarities. Padding a
+    wide letter into a square can make cutting its stem off score better than
+    keeping it intact. Keep the padding for punctuation and narrow strokes,
+    where stretching a dot or bar to a full cell would erase its shape.
+    """
+    rows = np.flatnonzero(gray.max(axis=1) > 0.25)
+    cols = np.flatnonzero(gray.max(axis=0) > 0.25)
+    if not len(rows) or not len(cols):
+        return None
+    block = gray[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    height, width = block.shape
+    if height < gray.shape[0] * 0.2 or width < height * 0.4:
+        return _square_glyph(gray)
+    shape = _normalise(_resampler(height) @ block @ _resampler(width).T)
+    return shape, int(rows[0]), height
 
 
 def _generic():

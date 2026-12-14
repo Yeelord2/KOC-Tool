@@ -124,10 +124,12 @@ class AddWrestlerDialog(DialogBase):
             form.addRow('Normal-roster promotion', self.promotion)
             count = len(store.members(bank))
         self.layout_.addLayout(form)
+        from koctool.model import attire_slots
+        limit = attire_slots.MAX if model.modern else 4
         attire_count = 4
         if model.modern and row is not None:
             try:
-                attire_count = model.assets.text.read(row.appearance.file)[row.descriptor + 10]
+                attire_count = attire_slots.count(model.assets.text.read(row.appearance.file)[row.descriptor:row.descriptor+64])
             except (IndexError, TypeError):
                 attire_count = 4
         if operation == 'copy':
@@ -138,10 +140,13 @@ class AddWrestlerDialog(DialogBase):
             note = ('All created-wrestler slots are preserved. Customize the new wrestler afterwards; it starts '
                     'without a nickname, with the first and second names joined by a space.')
         else:
-            note = (f'Creates attire {attire_count + 1} of 4 by copying appearance {row.appearance.costume}. Existing '
+            note = (f'Creates attire {attire_count + 1} of {limit} by copying appearance {row.appearance.costume}. Existing '
                     'attires and created-wrestler slots are preserved.')
+        if (operation == 'attire' and attire_count >= 4) or (operation == 'copy' and attire_count > 4):
+            from koctool.qt.pages.extended_attires_dialog import EXTRA_ATTIRE_NOTE
+            note += ' ' + EXTRA_ATTIRE_NOTE
         self.layout_.addWidget(label(note, 'muted', wrap=True))
-        warning = data.roster_warning(model.profile, 'attire' if operation == 'attire' else 'add')
+        warning = None if operation == 'attire' and attire_count >= 4 else data.roster_warning(model.profile, 'attire' if operation == 'attire' else 'add')
         if warning:
             self.layout_.addWidget(warning_card(warning))
         self.error = label('', 'error', wrap=True)
@@ -149,8 +154,8 @@ class AddWrestlerDialog(DialogBase):
         self.actions(ACTIONS[operation], self.run)
         self.blocked = ''
         if operation == 'attire' and not (model.modern and row is not None and row.appearance.file == 2000
-                                          and attire_count < 4):
-            self.blocked = 'Select a normal-roster wrestler with fewer than four attires.'
+                                          and attire_count < limit):
+            self.blocked = f'Select a normal-roster wrestler with fewer than {limit} attires.'
         if operation == 'copy' and row is None:
             self.blocked = 'Select a wrestler to copy.'
         if self.blocked:

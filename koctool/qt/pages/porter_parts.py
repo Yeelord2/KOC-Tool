@@ -6,6 +6,7 @@ import struct
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QVBoxLayout
 
+from koctool.model.edit_catalog import outfit_shape_source, selector_index
 from koctool.qt.pages.porter import PorterTab
 from koctool.qt.pages.porter_common import (GAME_SHORT, KEEP, MODERN, Browser, CategoryList, PortResult, Row, column,
                                              framed, hover, refreshed_assets, side_by_side, three_columns)
@@ -116,6 +117,11 @@ def part_rows(assets, cat):
     return rows
 
 
+def outfit_shape(assets, index):
+    """Shared by the Porter and the single-slot import dialog. Part IDs may repeat across shapes."""
+    return outfit_shape_source(assets.profile, assets.category(17)[index])
+
+
 class PartsTab(PorterTab):
     def __init__(self, page):
         super().__init__(page)
@@ -155,6 +161,15 @@ class PartsTab(PorterTab):
         self.kind = QComboBox()
         self.kind.activated.connect(page.guard(lambda _: self.change_kind(self.kind.currentData())))
         self.source_list.extra.addWidget(self.kind)
+        self.show_all_outfits = QCheckBox('Show All')
+        self.show_all_outfits.setToolTip('Browse every entrance attire. To port one, choose a target with the same shape.')
+        self.show_all_outfits.toggled.connect(page.guard(lambda _: self._fill_source(refresh=False)))
+        self.show_all_outfits.hide()
+        self.source_list.extra.addWidget(self.show_all_outfits)
+        self.outfit_hint = label('', 'muted', wrap=True)
+        self.outfit_hint.setTextFormat(Qt.TextFormat.PlainText)
+        self.outfit_hint.hide()
+        self.source_list.extra.addWidget(self.outfit_hint)
         # (texture thumbnails as Edit Mode's and Manage Part's: file names, the same gap round them — the user,
         # 2026-10-24, "Yes, do the same in Edit Mode and Porter tab")
         self.source_pane = ModelPane('SOURCE', files=True)
@@ -298,6 +313,7 @@ class PartsTab(PorterTab):
         from koctool.qt.pages.porter_common import category_tip, game_category, kind_items
         page = self.page
         profile = page.source.serial if page.source is not None else self.profile
+        self.show_all_outfits.setVisible(self.cat == self.source_category() == 17)
         combo = self.kind
         combo.blockSignals(True)
         combo.clear()
@@ -372,15 +388,34 @@ class PartsTab(PorterTab):
         self._queue('target')
         self._fill_source(refresh=False)        # (the source parts that fit this slot)
 
+    def _outfit_warning(self):
+        """Show All is for browsing. A new part also inherits its target's fitted shape."""
+        if self.cat != 17 or self.source_category() != 17 or not self.source_for or not self.target_for:
+            return ''
+        src, dst = self.source_list.current_key(), self.target_list.current_key()
+        if src is None or dst is None or self.source_rows_for[:2] != (id(self.source_for), 17):
+            return ''
+        shape = outfit_shape(self.source_for, src)
+        if shape == outfit_shape(self.target_for, dst):
+            return ''
+        shapes = self.target_for.category(16)
+        index = selector_index(self.target_for.profile, shapes, shape)
+        name = shapes[index]['name'] if index is not None else ''
+        example = next((r for r in self.target_list.rows() if outfit_shape(self.target_for, r.key) == shape), None)
+        if example is None:
+            return 'No target slot has this entrance shape.'
+        return f'Choose a target with the same shape ({name or shape}). Try {example.ident} {example.text}.'
+
     def _source_match(self):
-        """(body-shape compatibility, attire chain) a source part must share with the target slot chosen — a body
-        part's (chest to boots, entrance shapes and attire), as Import from Another Game lists them (the user,
-        2026-10-25: "KOC Porter to work on compatibility too"); None: every part listed (heads, belts, accessories)."""
+        """Entrance designs use their fitted shape. Other garments use body compatibility and attire links."""
         from koctool.qt.pages.edit_mode_dialogs import BODY_PARTS, part_match
         index = self.target_list.current_key()
         if self.cat not in BODY_PARTS or self.target_for is None or index is None:
             return None
         try:
+            # KOC II gowns can have exactly the same body mask as KOC I T-shirts.
+            if self.cat == self.source_category() == 17:
+                return None if self.show_all_outfits.isChecked() else outfit_shape(self.target_for, index)
             return part_match(self.target_for, self.cat, index)
         except (IndexError, KeyError, TypeError):
             return None
@@ -400,11 +435,18 @@ class PartsTab(PorterTab):
             same_list = tuple(self.source_rows_for or ())[:2] == key[:2]
             self.source_rows_for = key
             every = part_rows(source, cat)
-            rows = every if match is None else [row for row in every if part_match(source, cat, row.key) == match]
+            if match is None:
+                rows = every
+            elif self.cat == cat == 17:
+                rows = [row for row in every if outfit_shape(source, row.key) == match]
+            else:
+                rows = [row for row in every if part_match(source, cat, row.key) == match]
             # A different source game or category: row indices are unrelated, start at the top; another slot of the
             # same list: the source part kept when it fits it too.
             self.source_list.set_rows(rows, select=KEEP if same_list else None, emit=False)
-            if not rows:
+            if not rows and self.cat == cat == 17:
+                self.source_pane.show_empty('No Matching Attire', 'Use Show All to browse other outfits.')
+            elif not rows:
                 self.source_pane.show_empty('No Matching Part', 'No part of this game has the same body-shape '
                                             'compatibility and attire chain.' if every else
                                             'This game has no matching part in this category.')
@@ -708,8 +750,16 @@ class PartsTab(PorterTab):
         from koctool.qt.pages.edit_mode_dialogs import BODY_PARTS
         self.options['models'].setVisible(self.cat not in BODY_PARTS)
         chosen = self.chosen()
-        ready = (self.source_result is not None and self.target_result is not None and not self.target_pending
-                 and not self.source_pending and page.target_ready() and not page.porting)
+        warning = self._outfit_warning()
+        hint = warning
+        if (not hint and self.cat == self.source_category() == 17 and self.source_for is not None
+                and not self.source_list.rows() and not self.show_all_outfits.isChecked()):
+            hint = 'No designs match this shape. Use Show All to browse other outfits.'
+        self.outfit_hint.setText(hint)
+        self.outfit_hint.setVisible(bool(hint))
+        self.show_all_outfits.setEnabled(not page.porting)
+        ready = (not warning and self.source_result is not None and self.target_result is not None
+                 and not self.target_pending and not self.source_pending and page.target_ready() and not page.porting)
         assets_ok = bool(self.source_display and self.source_display.visible) and bool(
             self.target_display and self.target_display.visible or self.target_result and
             self.target_result.get('unavailable'))
@@ -721,8 +771,9 @@ class PartsTab(PorterTab):
         can_add = (ready and takes_new and not cross and index is not None
                    and bool(self.source_display and self.source_display.visible or name_only))
         self.add_button.setEnabled(bool(can_add))         # (always shown: the buttons stay where they are)
-        self.add_button.setToolTip(self._add_tip if takes_new or self.profile is None else
-                                   'This category takes no new parts (as in Edit Mode).')
+        self.port_button.setToolTip(warning or self._port_tip)
+        self.add_button.setToolTip(warning or (self._add_tip if takes_new or self.profile is None else
+                                               'This category takes no new parts (as in Edit Mode).'))
         can_reset = (self.tracker is not None and self.tracker.assets is self.target_for and index is not None
                      and not page.porting and page.target_ready())
         if can_reset:
@@ -765,8 +816,8 @@ class PartsTab(PorterTab):
             text = Path(target.text.iso_key).name if target.text is not None else text
         writes = (f'Writes {archive} (models, textures) and {text} (name, default colors) in this project when you '
                   'apply the changes. Nothing touches a disc until you build.')
-        self.port_button.setToolTip('Convert and validate the selected source part into the selected target slot.\n'
-                                    + writes)
+        self._port_tip = 'Convert and validate the selected source part into the selected target slot.\n' + writes
+        self.port_button.setToolTip(self._port_tip)
         self._add_tip = ('Add the selected source part as a new part of this category, made from the selected target '
                          'slot as Edit Mode’s Add… makes one (its own textures where the game allows them).\n' + writes)
         self.add_button.setToolTip(self._add_tip)

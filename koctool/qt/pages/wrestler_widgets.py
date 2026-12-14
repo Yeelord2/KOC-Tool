@@ -419,7 +419,7 @@ class _SlotButton(QPushButton):
 
 
 class SlotButtons(QWidget):
-    """A fixed row of square slots (a wrestler's four TYPE / attire records): a numbered, exclusive button per
+    """A fixed row of numbered TYPE slots: a numbered, exclusive button per
     stored record and a dashed + box per empty slot. The first + adds the next record (one at a time); where
     none can be added every + is disabled. A stored slot can show an edit state ('changed' / 'applied')."""
     changed = pyqtSignal(int)
@@ -439,7 +439,7 @@ class SlotButtons(QWidget):
         for _ in range(slots):
             widget = _SlotButton('')
             widget.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
-            widget.setFixedSize(self.SIZE, self.SIZE)
+            widget.setFixedSize(26 if slots == 8 else self.SIZE, self.SIZE)
             widget.setProperty('slot', 'empty')
             widget.clicked.connect(lambda _=False, w=widget: self._pressed(w))
             row.addWidget(widget)

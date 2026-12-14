@@ -101,10 +101,12 @@ def read_records(profile,number,data,header=None):
     if profile=='SLPM_656.02':
         count,total=struct.unpack_from('<2I',data);start=16+count*64
         if start+total*0x8ED!=len(data):raise ValueError('Invalid wrestler database layout.')
+        from koctool.model.attire_slots import extensions
+        extra=extensions(data) if number==2000 else {}
         for i in range(total):
             p=start+i*0x8ED;r=data[p:p+0x8ED]
             name=wrestler_name(string(r[4:19]),string(r[19:40]),bool(r[0x7A]&4),r[0x7A]&3)
-            if name:yield Appearance(name,(r[2]&3)+1,number,p+0xA8,r[0xA8:0x118],short(r,0),'Default wrestler appearances' if number==2000 else 'Stored wrestler appearances')
+            if name:yield Appearance(name,extra[i][1] if i in extra else (r[2]&3)+1,number,p+0xA8,r[0xA8:0x118],short(r,0),'Default wrestler appearances' if number==2000 else 'Stored wrestler appearances')
     else:
         counts=struct.unpack_from('<15H',header);strides=(116,158,158,84,84,84,84,838,838,24,24,1692,1692,4,4)
         if sum(c*n for c,n in zip(counts,strides))!=len(data):raise ValueError('Invalid wrestler database layout.')

@@ -135,6 +135,9 @@ class ImportDialog(DialogBase):
             self.promotion.setCurrentIndex(self.add_index)
             note = 'Creates a separate normal-roster entry. Existing wrestlers stay in their slots.'
             warning = roster_warning(self.edit.game,'add')
+        if self.edit.count > 4:
+            from koctool.qt.pages.extended_attires_dialog import EXTRA_ATTIRE_NOTE
+            note += ' ' + EXTRA_ATTIRE_NOTE
         self.note.setText(note)
         self.warning.text.setText(warning or '')
         self.warning.setVisible(bool(warning))

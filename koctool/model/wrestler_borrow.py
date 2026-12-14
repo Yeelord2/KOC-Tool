@@ -1,5 +1,6 @@
 """Copy selected native KOC2 data into one existing normal-roster attire."""
 import struct
+from koctool.model import attire_slots as slots
 
 from koctool.model.wrestler_records import II_BITS, MODERN, put_bits
 from koctool.model.wrestler_additions import SIZE, split, is_created_slot
@@ -37,15 +38,14 @@ def prepare(records, source, target, categories):
     descriptor = descriptors[a.roster]
     if is_created_slot(descriptor, payloads):
         raise ValueError('Choose a normal-roster wrestler, rather than a memory-card edit slot.')
-    if not 1 <= a.costume <= descriptor[10]:
+    if not 1 <= a.costume <= slots.count(descriptor):
         raise ValueError('The destination attire no longer exists.')
-    index = struct.unpack_from('<H', descriptor, a.costume * 2)[0]
+    index = slots.refs(descriptor)[a.costume-1]
     start = 16 + len(descriptors) * 64 + index * SIZE
     if (index >= len(payloads) or start != target.name_offset or
-            struct.unpack_from('<H', raw, start)[0] != a.roster or raw[start + 2] & 3 != a.costume - 1):
+            struct.unpack_from('<H', raw, start)[0] != a.roster or raw[start + 2] & 3 != (a.costume - 1)&3):
         raise ValueError('The destination attire does not match its native descriptor.')
-    references = sum(struct.unpack_from('<H', d, 2 + slot * 2)[0] == index
-                     for d in descriptors for slot in range(d[10]))
+    references = sum(slots.refs(d).count(index) for d in descriptors)
     if references != 1:
         raise ValueError('This record is shared by multiple slots. Copy the wrestler to the roster first.')
 

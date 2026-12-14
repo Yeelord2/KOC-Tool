@@ -72,7 +72,8 @@ def capacity_estimate(profile,slots,assets=None,*,animation_buffer=None):
         if assets is not None:
             from koctool.model.created_wrestler_capacity import created_ids
             from koctool.model.wrestler_additions import split
-            data=assets.text.read(2000);ds,_=split(data)
+            from koctool.model.attire_slots import native_roster
+            data,bank=native_roster(assets.text.read(2000));ds,_=split(data)
             base=len(data)+(slots-len(created_ids(ds)))*(II_RECORD+II_DESCRIPTOR)
             tail=len(assets.text.read(2001))+len(assets.text.read(2002))
         else:

@@ -251,6 +251,9 @@ class ProjectSession(QObject):
         replacements = update_referee_order(self, replacements)
         from koctool.model.painted_hair_runtime import prepare_build as apply_painted_hair
         replacements = apply_painted_hair(self, replacements)
+        if self.is_koc2:
+            from koctool.model.extended_attires import prepare_build as prepare_attires
+            replacements = prepare_attires(self, replacements)
         rows = []
         for name, path in replacements.items():
             entry = self.find_entry(name)

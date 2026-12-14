@@ -87,7 +87,7 @@ def unpack(data, profile):
                 raise ValueError('Invalid wrestler information.')
             rows = [bytes.fromhex(r) for r in doc['records']]
             modern = profile == MODERN
-            if (modern and not 1 <= len(rows) <= 4 or
+            if (modern and not 1 <= len(rows) <= 8 or
                     tuple(map(len, rows)) != ((ii.SIZE,)*len(rows) if modern else STRIDES)):
                 raise ValueError('Missing or incomplete native wrestler records.')
             if not modern and any(r[0x50] not in (0,1) for r in rows[3:7]):
@@ -129,8 +129,8 @@ def export_bytes(model, identity, context):
         d = ds[index]
         by_offset = {r.name_offset:r for r in rec.rows if r.wrestler_key == row.wrestler_key}
         payloads = []
-        for slot in range(1, d[10]+1):
-            p = 16 + 64*len(ds) + ii.SIZE*short(d, 2*slot)
+        for slot, record_index in enumerate(ii.slots.refs(d),1):
+            p = 16 + 64*len(ds) + ii.SIZE*record_index
             if p not in by_offset:
                 raise ValueError(f'Attire {slot} has no matching named record.')
             payloads.append(bytes(rec.data(by_offset[p])[p:p+ii.SIZE]))
@@ -176,7 +176,7 @@ def modern_roster(a, edit, rows, target, promotion, context):
         ds, rs = ii.split(text.read(2000))
         if ii.is_created_slot(ds[idx],rs):
             raise ValueError('Memory-card slots are protected.')
-        for slot in range(ds[idx][10]+1, len(rows)+1):
+        for slot in range(ii.slots.count(ds[idx])+1, len(rows)+1):
             context.check()
             # Use the editor's mode expansion and creation baseline rules.
             changes, _, _, _ = ii.prepare(a,2000,idx,1,operation='attire')
@@ -186,13 +186,13 @@ def modern_roster(a, edit, rows, target, promotion, context):
         d = bytearray(ds[idx])
         d[15] = edit.weight
         ds[idx] = bytes(d)
-        refs = [short(desc,2*s) for desc in ds for s in range(1,desc[10]+1)]
+        refs = [i for desc in ds for i in ii.slots.refs(desc)]
         for slot, r in enumerate(rows,1):
-            pos = short(d,2*slot)
+            pos = ii.slots.refs(d)[slot-1]
             original = rs[pos]
-            if refs.count(pos)!=1 or short(original,0)!=idx or original[2]&3 != slot-1:
+            if refs.count(pos)!=1 or short(original,0)!=idx or original[2]&3 != (slot-1)&3:
                 raise ValueError('An attire is shared or points to a different wrestler.')
-            rs[pos] = original[:2] + bytes([(r[2]&252)|(slot-1),original[3]]) + bytes(r[4:])
+            rs[pos] = original[:2] + bytes([(r[2]&252)|((slot-1)&3),original[3]]) + bytes(r[4:])
         stage_text(a,{2000:ii.join(raw,ds,rs)})
     return 2000,idx,1
 

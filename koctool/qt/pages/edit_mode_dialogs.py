@@ -1302,11 +1302,16 @@ class ImportGameDialog(QDialog):
 
     def populate(self):
         """The source parts as the Porter lists them: Part ID, name (hidden ones greyed), the search filtering both;
-        the one chosen kept. A body part's: only those of its body-shape compatibility and attire chain."""
-        from koctool.qt.pages.porter_parts import part_rows
+        the one chosen kept. Match entrance designs by shape and other garments by compatibility and chain."""
+        from koctool.qt.pages.porter_parts import outfit_shape, part_rows
         current = self.list.current_key()
         rows = part_rows(self.assets, self.cat)
-        if self.match is not None:
+        if self.cat == self.target_cat == 17 and self.destination_file is None:
+            shape = self.target_result['state'].outfit_shape
+            rows = [row for row in rows if outfit_shape(self.assets, row.key) == shape]
+            if not rows:
+                self.say('No entrance attire in this game matches the selected shape.')
+        elif self.match is not None:
             rows = [row for row in rows if part_match(self.assets, self.cat, row.key) == self.match]
             if not rows and part_rows(self.assets, self.cat):
                 self.say('No part of this game has the same body-shape compatibility and attire chain.')

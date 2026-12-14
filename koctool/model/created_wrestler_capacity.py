@@ -245,7 +245,8 @@ def migrate_save(data,assets):
     if used>slots or len(set(order[:used]))!=used or any(i not in ids for i in order[:used]):
         raise ValueError('The saved created-wrestler menu order is invalid.')
     grown=grow(data[start:end],wanted)
-    current=assets.text.read(2000)
+    from koctool.model.attire_slots import native_roster
+    current,_=native_roster(assets.text.read(2000))
     current_ds,current_rs=split(current);new_ds,new_rs=split(grown)
     if len(new_ds)!=len(current_ds) or len(new_rs)!=len(current_rs) or created_ids(new_ds)!=created_ids(current_ds):
         if len(created_ids(current_ds))!=wanted:raise ValueError('The project roster and created-slot capacity disagree.')

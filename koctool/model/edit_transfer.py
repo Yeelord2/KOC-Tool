@@ -97,6 +97,8 @@ def prepare_import(target, target_result, source, source_result, *, models=True,
     # picture by picture on the body slots they share, the Color 1 / Color 2 defaults (the user, 2026-10-24: "Allow
     # for Name, Texture import"; it was the colours alone).
     cross_attire=one_file is None and {cat,ss.active}=={6,17} and not models
+    if one_file is None and cat==ss.active==17 and (textures or models) and ts.outfit_shape!=ss.outfit_shape:
+        raise ValueError('Choose a target slot with the same entrance attire shape.')
     if one_file is None and not cross_attire and (tc!=sc or (cat in CATEGORY_SLOTS and ss.active!=cat and {cat,ss.active}!={16,17})):
         raise ValueError('Choose the same part category as the destination shown above the browser.')
     from koctool.model.expanded_assets import is_added

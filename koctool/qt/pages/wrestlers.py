@@ -154,29 +154,28 @@ class WrestlersPage(EditorPage):
         row.addWidget(self.badge)
         titles = QVBoxLayout()
         titles.setSpacing(1)
-        self.name_label = label('', 'h2')
+        from koctool.qt.preview import ElidedLabel
+        self.name_label = ElidedLabel('', 'h2')
         self.name_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.subtitle = label('', 'muted')
+        self.subtitle = ElidedLabel('', 'muted')
         self.subtitle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         titles.addWidget(self.name_label)
         sub_row = QHBoxLayout()
         sub_row.setSpacing(8)
-        sub_row.addWidget(self.subtitle)
-        sub_row.addStretch(1)
+        sub_row.addWidget(self.subtitle, 1)
         titles.addLayout(sub_row)
         row.addLayout(titles, 1)
         # (this wrestler's Edited badge is the page's, left of Apply Changes: edited_state)
         self.attire_label = label('TYPE', 'section')
-        self.attire_label.setToolTip('Type: this wrestler\'s attire records, 1-4, each with its own appearance; '
-                                     'the dashed + adds one')
+        self.attire_label.setToolTip('Each attire has its own appearance, profile and moves. Use + to add one.')
         row.addWidget(self.attire_label)
-        # The four TYPE slots: stored attires by number, empty ones as a dashed + box that adds an attire.
-        self.attires = SlotButtons(4)
+        self.attires = SlotButtons(8)
         self.attires.changed.connect(self._attire_changed)
         self.attires.add.connect(lambda: self.open_add('attire'))
         row.addWidget(self.attires)
-        self.copy_button = button('Copy to roster…', 'copy', clicked=lambda: self.open_add('copy'),
+        self.copy_button = button('Copy To', 'copy', clicked=lambda: self.open_add('copy'),
                                   tooltip='Add a copy of this wrestler (all attires) to the normal roster')
+        self.copy_button.setFixedWidth(max(98, self.copy_button.fontMetrics().horizontalAdvance('Copy To') + 54))
         row.addWidget(self.copy_button)
         self.more = button('More…', tooltip='More actions')   # (a menu button as the others; the user: "More...")
         self.more_menu = QMenu(self.more)
@@ -621,7 +620,7 @@ class WrestlersPage(EditorPage):
         self._update_actions()
 
     def can_add_attire(self):
-        """(allowed, why not). KOC II normal-roster wrestlers hold up to four attires; every other record's attire
+        """(allowed, why not). KOC II normal-roster wrestlers hold up to eight attires; every other record's attire
         count is fixed (samples, mode rosters and templates; Red / Green always store four)."""
         model, row = self.model, self.row
         if model is None or row is None:
@@ -631,17 +630,21 @@ class WrestlersPage(EditorPage):
         if row.appearance.file != 2000:
             return False, ('Only normal-roster wrestlers can get another attire. Copy this one to the normal '
                            'roster first.')
-        try:
-            count = model.assets.text.read(row.appearance.file)[row.descriptor + 10]
-        except (IndexError, TypeError):
-            count = 4
-        return (True, '') if count < 4 else (False, 'This wrestler already has four attires.')
+        from koctool.model.attire_slots import count
+        roster = model.assets.text.read(2000)
+        n = count(roster[row.descriptor:row.descriptor+64])
+        if n >= 8:
+            return False, 'This wrestler already has eight attires.'
+        return True, ''
 
     def _update_attires(self):
         model = self.model
         rows = model.attires(self.current[:2])
         labels = [f'{r.appearance.costume}' for r in rows]
         index = next((i for i, r in enumerate(rows) if model.identity(r) == self.current), 0)
+        extended = model.modern and self.current[0] == 2000
+        for i, widget in enumerate(self.attires.buttons):
+            widget.setVisible(i < 4 or extended or i < len(rows))
         allowed, reason = self.can_add_attire()
         # Highlights, like every other edit: yellow for an attire with edits not applied yet, the applied tint
         # for one this project added (it is not on the disc).
@@ -959,7 +962,8 @@ class WrestlersPage(EditorPage):
         if ready:
             from koctool.model.wrestler_attire_swap import slots
             try:
-                swap_ok = len(slots(model.assets, row.appearance.file, row.appearance.roster)) >= 2
+                count = len(slots(model.assets, row.appearance.file, row.appearance.roster))
+                swap_ok = count >= 2
                 if not swap_ok: swap_reason = 'This wrestler needs at least two attires to swap.'
             except (ValueError, IndexError, KeyError) as exc:
                 swap_reason = str(exc)

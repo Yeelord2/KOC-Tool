@@ -1,5 +1,6 @@
 """Delete added normal-roster records; retail records and CAW pools are protected."""
 import copy
+from koctool.model import attire_slots as slots
 import struct
 from dataclasses import replace
 from koctool.archive.archive_injection import prepare_replacement,build_archive
@@ -36,8 +37,8 @@ def can_delete(assets,number,identity):
 def remove_modern(data,identity):
     ds,rs=split(data);deleted=ds[identity]
     if is_created_slot(deleted,rs):raise ValueError('Created-wrestler slots cannot be deleted.')
-    referenced={struct.unpack_from('<H',d,2+k*2)[0] for i,d in enumerate(ds) if i!=identity for k in range(d[10])}
-    removed={struct.unpack_from('<H',deleted,2+k*2)[0] for k in range(deleted[10])}-referenced
+    referenced={idx for i,d in enumerate(ds) if i!=identity for idx in slots.refs(d)}
+    removed=set(slots.refs(deleted))-referenced
     record_map={old:new for new,old in enumerate(i for i in range(len(rs)) if i not in removed)}
     roster_map={old:new for new,old in enumerate(i for i in range(len(ds)) if i!=identity)}
     promotion=deleted[11];position=struct.unpack_from('<H',deleted,12)[0]
@@ -46,7 +47,7 @@ def remove_modern(data,identity):
         if old==identity:continue
         created=is_created_slot(d,rs)
         d=bytearray(d);struct.pack_into('<H',d,0,roster_map[old])
-        for k in range(d[10]):struct.pack_into('<H',d,2+k*2,record_map[struct.unpack_from('<H',d,2+k*2)[0]])
+        for k,index in enumerate(slots.refs(d)):struct.pack_into('<H',d,slots.offset(k),record_map[index])
         if not created and d[11]==promotion and struct.unpack_from('<H',d,12)[0]>position:
             struct.pack_into('<H',d,12,struct.unpack_from('<H',d,12)[0]-1)
         out.append(bytes(d))
@@ -108,7 +109,7 @@ def deletable_attire(assets,number,identity):
     ds,rs=split(assets.text.read(number))
     if type(identity) is not int or not 0<=identity<len(ds):return 0,''
     if is_created_slot(ds[identity],rs):return 0,'Created-wrestler slots are reserved for the game.'
-    count=ds[identity][10];own=original_attires(assets,number,identity)
+    count=slots.count(ds[identity]);own=original_attires(assets,number,identity)
     if count<=max(1,own):
         return 0,('The game\'s own attires cannot be deleted; only attires added in this project can.' if own else
                   'A wrestler keeps at least one attire. Delete the wrestler instead.')
@@ -121,21 +122,23 @@ def remove_attire(data,identity,restore=None,expected=None):
     bytes come back when the wrestler is down to the disc's attires again."""
     ds,rs=split(data)
     if not 0<=identity<len(ds):raise ValueError('Select an existing wrestler.')
-    d=bytearray(ds[identity]);count=d[10]
+    d=bytearray(ds[identity]);count=slots.count(d)
     if expected is not None and count!=expected:raise ValueError('The attire baseline has a different attire count.')
     if count<=1:raise ValueError('A wrestler keeps at least one attire.')
-    slot=count-1;removed=struct.unpack_from('<H',d,2+slot*2)[0]
-    d[10]=d[14]=slot;struct.pack_into('<H',d,2+slot*2,0)
-    if restore is not None and restore[10]==slot:
+    slot=count-1;removed=slots.refs(d)[slot]
+    struct.pack_into('<H',d,slots.offset(slot),0)
+    if slot==4:d[48:64]=bytes(16)
+    elif slot>4:d[52]-=1
+    else:d[10]=d[14]=slot
+    if slot<4 and restore is not None and restore[10]==slot:
         d[14]=restore[14];d[2+slot*2:4+slot*2]=restore[2+slot*2:4+slot*2]
     ds[identity]=bytes(d)
-    if removed not in {struct.unpack_from('<H',x,2+k*2)[0] for x in ds for k in range(x[10])}:
+    if removed not in {idx for x in ds for idx in slots.refs(x)}:
         rs.pop(removed);moved=[]
         for x in ds:
             x=bytearray(x)
-            for k in range(x[10]):
-                index=struct.unpack_from('<H',x,2+k*2)[0]
-                if index>removed:struct.pack_into('<H',x,2+k*2,index-1)
+            for k,index in enumerate(slots.refs(x)):
+                if index>removed:struct.pack_into('<H',x,slots.offset(k),index-1)
             moved.append(bytes(x))
         ds=moved
     return join(data,ds,rs)

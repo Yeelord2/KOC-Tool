@@ -5,6 +5,7 @@ are appended and retain their indices. The mode-copy limit is deliberately
 kept at the original regular roster boundary (EE 1B41B0).
 """
 import copy
+from koctool.model import attire_slots as slots
 import struct
 from dataclasses import replace
 from koctool.model.wrestler_records import MODERN, II_BANKS, WrestlerRecords
@@ -76,14 +77,15 @@ def copy_to_roster(data,descriptor,source_records,promotion):
     ds,rs=split(data);identity=len(ds)
     d=bytearray(descriptor)
     d[:10]=bytes(10);struct.pack_into('<H',d,0,identity)
-    d[10]=d[14]=len(source_records);d[11]=promotion;d[16]=0
+    if d[48:52]==slots.TAG:d[48:64]=bytes(16)
+    d[11]=promotion;d[16]=0
     order=max((struct.unpack_from('<H',x,12)[0] for x in ds if x[11]==promotion),default=-1)+1
     if order>32767:raise ValueError('This promotion has no remaining native member positions.')
     struct.pack_into('<H',d,12,order)
     for slot,source in enumerate(source_records):
-        struct.pack_into('<H',d,2+slot*2,len(rs))
+        slots.append_ref(d,slot,len(rs))
         r=bytearray(source);struct.pack_into('<H',r,0,identity)
-        r[2]=(r[2]&0xFC)|slot;r[3]=0
+        r[2]=(r[2]&0xFC)|(slot&3);r[3]=0
         rs.append(bytes(r))
     ds.append(bytes(d))
     return join(data,ds,rs),identity
@@ -92,12 +94,11 @@ def copy_to_roster(data,descriptor,source_records,promotion):
 def add_attire(data,identity,record):
     ds,rs=split(data)
     if not 0<=identity<len(ds):raise ValueError('Select an existing wrestler.')
-    d=bytearray(ds[identity]);slot=d[10]
-    if slot>=4:raise ValueError('This wrestler already has all four attire slots.')
+    d=bytearray(ds[identity]);slot=slots.count(d)
     if is_created_slot(d, rs):raise ValueError('Created-wrestler slots are reserved for the game.')
     r=bytearray(record);struct.pack_into('<H',r,0,identity)
-    r[2]=(r[2]&0xFC)|slot;r[3]=0
-    struct.pack_into('<H',d,2+slot*2,len(rs));d[10]=d[14]=slot+1
+    r[2]=(r[2]&0xFC)|(slot&3);r[3]=0
+    slots.append_ref(d,slot,len(rs))
     rs.append(bytes(r));ds[identity]=bytes(d)
     return join(data,ds,rs),slot+1
 
@@ -123,7 +124,7 @@ def prepare(assets,source_file,identity,costume,*,operation,promotion=None,first
             raise ValueError('Choose an available normal-roster promotion.')
         # Copy effective data, including the native regular-to-mode sharing.
         payloads=[]
-        for slot in range(d[10]):
+        for slot in range(slots.count(d)):
             peer=next(r for r in records.rows if (r.appearance.file,r.appearance.roster,r.appearance.costume)==(source_file,identity,slot+1))
             payloads.append(records.data(peer)[peer.name_offset:peer.name_offset+SIZE])
         if operation=='create':
@@ -153,7 +154,7 @@ def prepare(assets,source_file,identity,costume,*,operation,promotion=None,first
         if new_slot!=default_slot:raise ValueError('The attire creation baseline has a different slot count.')
         # Active modes synchronize stock regular IDs by costume index. Extend
         # their descriptor only when that costume does not exist already.
-        if identity<155:
+        if identity<155 and new_slot<=4:
             for number in (2019,2020):
                 current=text.read(number);base=defaults(text,number)
                 mds,mrs=split(current)

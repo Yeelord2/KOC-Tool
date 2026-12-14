@@ -1,6 +1,7 @@
 """Reorder complete KOC2 attire records without moving roster IDs or changing game code."""
 from dataclasses import replace
 import struct
+from koctool.model import attire_slots as extended
 
 from koctool.model.wrestler_additions import SIZE, split, defaults, SYNC_OFFSET, SYNC_EXPANDED, is_created_slot
 
@@ -16,7 +17,7 @@ def slots(assets, number, identity):
     descriptor = descriptors[identity]
     if is_created_slot(descriptor, records):
         raise ValueError('Created-wrestler save slots are reserved for the game.')
-    return tuple(range(1, descriptor[10]+1))
+    return tuple(range(1, extended.count(descriptor)+1))
 
 
 def mode_pairs(assets, identity, first, second):
@@ -48,28 +49,27 @@ def swap_data(data, identity, first, second):
     descriptors, records = split(data)
     if not 0 <= identity < len(descriptors): raise ValueError('Select an existing wrestler.')
     descriptor = descriptors[identity]
-    if not 1 <= first <= descriptor[10] or not 1 <= second <= descriptor[10]:
+    if not 1 <= first <= extended.count(descriptor) or not 1 <= second <= extended.count(descriptor):
         raise ValueError('Both selected attires must exist for this wrestler.')
-    selected = [struct.unpack_from('<H', descriptor, 2+2*(slot-1))[0] for slot in (first, second)]
+    selected = [extended.refs(descriptor)[slot-1] for slot in (first, second)]
     references = {index: 0 for index in selected}
     for row in descriptors:
-        for slot in range(row[10]):
-            index = struct.unpack_from('<H', row, 2+2*slot)[0]
+        for index in extended.refs(row):
             if index in references: references[index] += 1
     if len(references) != 2 or any(count != 1 for count in references.values()):
         raise ValueError('These attire records are shared with another slot. They cannot be swapped independently.')
     for index, slot in zip(selected, (first, second)):
         record = records[index]
-        if struct.unpack_from('<H', record)[0] != identity or record[2]&3 != slot-1:
+        if struct.unpack_from('<H', record)[0] != identity or record[2]&3 != (slot-1)&3:
             raise ValueError('The attire identity does not match its descriptor. No swap was applied.')
     out = bytearray(data)
     descriptor_offset = 16+64*identity
-    struct.pack_into('<H', out, descriptor_offset+2+2*(first-1), selected[1])
-    struct.pack_into('<H', out, descriptor_offset+2+2*(second-1), selected[0])
+    struct.pack_into('<H', out, descriptor_offset+extended.offset(first-1), selected[1])
+    struct.pack_into('<H', out, descriptor_offset+extended.offset(second-1), selected[0])
     start = 16+64*len(descriptors)
     for index, new_slot in zip(selected, (second, first)):
         at = start+SIZE*index+2
-        out[at] = (out[at]&0xFC)|(new_slot-1)
+        out[at] = (out[at]&0xFC)|((new_slot-1)&3)
     result = bytes(out)
     split(result)
     return result

@@ -16,7 +16,8 @@ from pathlib import Path
 
 from koctool.model.editor_labels import DEFENCE, OFFENCE, SKILLS
 
-VERSION = 8
+VERSION = 9
+PREVIOUS_VERSION = 8
 MARGIN = 0.17           # the original's glyphs may score this much (mean) below the best glyph in each cell
 MINIMUM = 0.50          # ... and must reach this mean glyph similarity
 UNCHANGED = 0.25        # a caption whose glyph ink differs less than this from the disc's original is unchanged
@@ -370,10 +371,10 @@ def _text_captions(iso, edits, files, s):
     return result
 
 
-def _cache_file(texture, digest):
+def _cache_file(texture, digest, version=VERSION):
     base = os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
     name = f'{texture:04X}' if isinstance(texture, int) else str(texture)
-    return Path(base) / 'KOCTool' / 'label-cache' / f'captions-v{VERSION}-{name}-{digest[:20]}.json'
+    return Path(base) / 'KOCTool' / 'label-cache' / f'captions-v{version}-{name}-{digest[:20]}.json'
 
 
 def _payloads(iso, edits, files, serial=None):
@@ -395,7 +396,17 @@ def _groups_of(texture, serial=None):
 
 
 def _load(path):
-    stored = json.loads(path.read_text(encoding='utf-8'))
+    try:
+        stored = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        # Older OCR results treated separate words as separate menu entries.
+        # Keep exact captions saved by remember() and unrelated boxed sheets.
+        previous = path.with_name(path.name.replace(f'captions-v{VERSION}-', f'captions-v{PREVIOUS_VERSION}-', 1))
+        stored = json.loads(previous.read_text(encoding='utf-8'))
+        for group, items in stored.items():
+            if group in GROUPS and not isinstance(GROUPS[group][1][0], tuple):
+                if any(item['score'] != 1.0 for item in items):
+                    raise ValueError('Caption rows need to be read again.')
     return {group: [Caption(**item) for item in items] for group, items in stored.items()}
 
 
@@ -454,7 +465,8 @@ def remember(iso, edits, files, written, known, serial=None):
 
 
 def _areas_file(texture, digest):
-    path = _cache_file(texture, digest)
+    # Mapping areas are independent of the OCR version.
+    path = _cache_file(texture, digest, version=8)
     return path.with_name(path.stem + '-areas.json')
 
 
@@ -537,6 +549,28 @@ def _one_label(labels):
     return Label(joined, box, score, native=(joined, score))
 
 
+def _row_labels(image, original, region, count, unchanged):
+    """Group words by the same vertical bands used by the caption artwork editor."""
+    from bisect import bisect_right
+    from koctool.codecs import label_ocr
+
+    # The original sheet gives the row boundaries even when a translation
+    # leaves a row empty. A modified source disc may only have the list bounds.
+    reference = []
+    if original is not None and image.size == original.size:
+        reference = label_ocr.read_labels(original, region, skip=lambda box: True, latin=False)
+    if len(reference) == count:
+        cuts = [(a.box[3] + b.box[1]) // 2 for a, b in zip(reference, reference[1:])]
+    else:
+        cuts = [region[1] + (region[3] - region[1]) * i / count for i in range(1, count)]
+    rows = [[] for _ in range(count)]
+    for label in label_ocr.read_labels(image, region, skip=unchanged, latin=False):
+        middle = (label.box[1] + label.box[3]) / 2
+        rows[bisect_right(cuts, middle)].append(label)
+    # Latin recognition receives one bounding box around the complete caption.
+    return [_one_label(row) for row in rows]
+
+
 def read(iso, edits, files, cancelled=None, progress=None, serial=None):
     """{group: [Caption]} for every group of the game (``serial``; KOC II by default), slots in their order.
 
@@ -555,8 +589,7 @@ def read(iso, edits, files, cancelled=None, progress=None, serial=None):
     base = None
     pending, latin_jobs = {}, {}
     digests = {texture: hashlib.sha1(payload).hexdigest() for texture, payload in payloads.items()}
-    to_read = sum(digest not in s.stock and not _cache_file(texture, digest).exists()
-                  for texture, digest in digests.items())
+    unread = []
     report = _Progress(progress)
     for texture, payload in payloads.items():
         groups = _groups_of(texture, serial)
@@ -569,7 +602,9 @@ def read(iso, edits, files, cancelled=None, progress=None, serial=None):
             result.update(_load(cache))
             continue
         except (OSError, ValueError, KeyError):
-            pass
+            unread.append((texture, payload, groups, cache))
+    to_read = len(unread)
+    for texture, payload, groups, cache in unread:
         if cancelled is not None and cancelled.is_set():
             return None
         report(f'Reading caption textures ({len(pending) + 1} of {to_read})…',
@@ -605,7 +640,7 @@ def read(iso, edits, files, cancelled=None, progress=None, serial=None):
                     box = (max(0, x0 - 1), max(0, y0 - 1), min(image.width, x1 + 1), min(image.height, y1 + 1))
                     found[group].append(_one_label(label_ocr.read_labels(image, box, skip=unchanged, latin=False)))
             elif image.width >= region[2] and image.height >= region[3]:
-                found[group] = label_ocr.read_labels(image, region, skip=unchanged, latin=False)
+                found[group] = _row_labels(image, original, region, len(s.groups[group][3]), unchanged)
         # Every changed caption is also read as Latin letters (a translated disc), all of them together:
         # latin_ocr learns the disc's typeface from the whole set. The better reading wins below.
         for group, labels in found.items():
@@ -647,8 +682,8 @@ def read(iso, edits, files, cancelled=None, progress=None, serial=None):
         result.update(result_texture)
         try:
             cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.write_text(json.dumps({g: [asdict(c) for c in cs] for g, cs in result_texture.items()},
-                                        ensure_ascii=False), encoding='utf-8')
+            stored = {g: [asdict(c) for c in cs] for g, cs in result_texture.items()}
+            cache.write_text(json.dumps(stored, ensure_ascii=False), encoding='utf-8')
         except OSError:
             pass
     return result
